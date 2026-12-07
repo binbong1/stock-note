@@ -8,3 +8,5 @@ local/logs/
 local/sync-state.json
 local/state.json
 local/channel-state.json
+local/google-key.json
+local/sheet.json
