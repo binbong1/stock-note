@@ -64,12 +64,33 @@
   .kv div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line2);padding:6px 0;font-size:14px}.kv div span:first-child{color:var(--mute)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   @media (max-width:640px){.wrap{padding:0 16px}h1{font-size:24px}}
+  /* 기술적 분석 차트 (ta.js) */
+  .ta-wrap{background:#1B1B1F;color:#EDEDF0;border-radius:14px;padding:14px 14px 10px}
+  .ta-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .ta-sum{font-size:15px;font-weight:600;margin-bottom:8px}
+  .ta-tabs{display:flex;gap:4px;flex-wrap:wrap}
+  .ta-info{font-size:13px;margin:10px 0 2px;color:#D5D5DC;line-height:1.6}.ta-info b{color:#fff}
+  .ta-ohlc{font-size:12px;color:#A9A9B3;min-height:18px}.ta-ohlc span{margin-left:4px}
+  .ta-dim{color:#8E8E98}
+  .ta-body{display:flex;gap:8px;margin-top:6px}
+  .ta-side{flex:none;width:112px;display:flex;flex-direction:column;gap:4px}
+  .ta-g{font-size:11px;color:#8E8E98;margin:8px 0 0}
+  .ta-sub{display:flex;flex-direction:column;gap:3px;padding-left:8px}
+  .ta-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+  .ta-wrap .ta-b{background:transparent;color:#A9A9B3;border:1px solid #33333A;border-radius:7px;padding:4px 7px;font-size:12px;line-height:1.35;cursor:pointer;text-align:left;min-height:0;height:auto;font-weight:500;white-space:nowrap;box-shadow:none}
+  .ta-wrap .ta-b:hover{border-color:#55555E;color:#EDEDF0}
+  .ta-wrap .ta-b.on{background:#EDEDF0;color:#16161A;border-color:#EDEDF0;font-weight:600}
+  .ta-b i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+  .ta-wrap .ta-tabs .ta-b{padding:5px 12px}
+  .ta-cv{flex:1;min-width:0;height:min(640px,72vh);display:block;border-radius:8px}
+  .ta-note{font-size:11px;color:#8E8E98;margin:8px 0 0}
+  @media (max-width:720px){.ta-body{flex-direction:column}.ta-side{width:auto;flex-direction:row;flex-wrap:wrap}.ta-g{width:100%}.ta-grid{display:flex;flex-wrap:wrap}.ta-sub{flex-direction:row;padding:0}.ta-cv{flex:none;width:100%;height:540px}}
 </style>
 </head>
 <body>
 <header><div class="wrap bar">
   <a class="logo" href="#/"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></span>내 주식 노트</a>
-  <nav aria-label="주 메뉴"><a href="#/" id="nav-home">대시보드</a><a href="#/history" id="nav-hist">자산 추이</a><a href="#/realized" id="nav-real">실현손익</a><a href="#/signals" id="nav-sig">매매 신호</a><a href="#/holdings" id="nav-hold">보유 정보</a><a href="#/notes" id="nav-notes">종목 분석</a><a href="#/sectors" id="nav-sectors">산업 분석</a></nav>
+  <nav aria-label="주 메뉴"><a href="#/" id="nav-home">대시보드</a><a href="#/history" id="nav-hist">자산 추이</a><a href="#/realized" id="nav-real">실현손익</a><a href="#/signals" id="nav-sig">매매 신호</a><a href="#/holdings" id="nav-hold">보유 정보</a><a href="#/notes" id="nav-notes">종목 분석</a><a href="#/sectors" id="nav-sectors">산업 분석</a><a href="#/chart" id="nav-chart">차트 분석</a></nav>
 </div></header>
 <div id="pop" role="dialog" aria-live="polite"></div>
 <div class="wrap"><main id="app"><p class="mute">불러오는 중…</p></main></div>
@@ -457,7 +478,7 @@ async function viewStock(code) {
       <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="num" style="font-size:30px;font-weight:600">${last ? P(last[4]) : '–'}</span><span class="num ${cls(chg)}" style="font-size:17px">${chg > 0 ? '▲' : chg < 0 ? '▼' : ''} ${sign(chg)}</span>
       ${sigItem ? `<span class="tag ${sigItem.st.startsWith('3') ? 'breakout' : 'up'}">${sigItem.st}</span>` : ''}${h?.qty ? `<span class="tag">보유 ${(+h.qty).toLocaleString('ko-KR')}주 · ${sign(ret)}</span>` : ''}</div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="https://m.stock.naver.com/domestic/stock/${esc(code)}/total" target="_blank" rel="noopener"><button type="button">네이버 증권</button></a><a href="https://dart.fss.or.kr/dsab007/main.do?textCrpNm=${encodeURIComponent(d?.name || '')}" target="_blank" rel="noopener"><button type="button">DART 공시</button></a></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="#/chart/${encodeURIComponent(code)}"><button type="button" class="primary">📈 차트 분석</button></a><a href="https://m.stock.naver.com/domestic/stock/${esc(code)}/total" target="_blank" rel="noopener"><button type="button">네이버 증권</button></a><a href="https://dart.fss.or.kr/dsab007/main.do?textCrpNm=${encodeURIComponent(d?.name || '')}" target="_blank" rel="noopener"><button type="button">DART 공시</button></a></div>
   </div>
 
   <section class="card" aria-labelledby="sc1">
@@ -1046,6 +1067,60 @@ async function viewSectors() {
     <p class="mute" style="font-size:12px">이 사이트는 공개 주소예요. 분석 기록은 누구나 볼 수 있어요. 주식 추천이 아니에요.</p>`;
 }
 
+
+// ================= 차트 분석 (ta.js) =================
+// 이 PC(localhost)에서는 아무 종목이나 PC가 시세를 받아오고, 휴대폰(GitHub Pages)에서는 PC가 저장한 종목만.
+const IS_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+async function chartData(code) {
+  if (IS_LOCAL) { try { const r = await fetch('/__bars?code=' + encodeURIComponent(code)); if (r.ok) return await r.json(); } catch {} }
+  const d = await loadStock(code);
+  if (d?.bars?.length) return { code, name: d.name || code, currency: d.currency || (/^\d{6}$/.test(code) ? 'KRW' : 'USD'), bars: d.bars };
+  return null;
+}
+let CHART_LIST = null;
+async function chartList() {
+  if (!CHART_LIST) CHART_LIST = await fetch('data/stocks/index.json?t=' + (DATA?.updatedAt || '')).then((r) => (r.ok ? r.json() : { items: [] })).then((j) => j.items || []).catch(() => []);
+  return CHART_LIST;
+}
+async function viewChart(code) {
+  const list = await chartList();
+  const held = holdings();
+  const quick = [...list].sort((a, b) => (held[b.code] ? 1 : 0) - (held[a.code] ? 1 : 0)).slice(0, 40);
+  $app.innerHTML = `<h1>차트 분석</h1>
+    <section class="card">
+      <form id="ta-search" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ta-q" type="search" placeholder="${IS_LOCAL ? '종목명·코드·미국 티커 (예: 삼성전자, 005930, NVDA)' : '저장된 종목에서 찾기'}" autocomplete="off" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px"><button type="submit" class="primary">분석</button></form>
+      <div id="ta-hits" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${quick.map((x) => `<a class="tag" href="#/chart/${encodeURIComponent(x.code)}"${x.code === code ? ' style="background:var(--ink);color:#fff"' : ''}>${esc(x.name)}${held[x.code] ? ' ★' : ''}</a>`).join('')}</div>
+      <p class="mute" style="font-size:12px;margin:8px 0 0">${IS_LOCAL ? '이 PC 사이트에서는 어떤 종목이든 바로 분석해요.' : '휴대폰 사이트는 PC가 매일 저장하는 보유·신호·감시 종목만 분석할 수 있어요. 다른 종목은 PC의 localhost:8080 에서 보세요.'} ★ 보유 종목</p>
+    </section>
+    <div id="ta-box">${code ? '<p class="mute">차트 불러오는 중…</p>' : '<p class="mute">종목을 고르면 추세 채널·추세선·저항대·이평선·RSI·구름·매물대를 한 번에 분석해요.</p>'}</div>`;
+  const q = document.getElementById('ta-q'), hits = document.getElementById('ta-hits');
+  const find = async (term) => {
+    term = term.trim(); if (!term) return [];
+    if (IS_LOCAL) { try { const r = await fetch('/__search?q=' + encodeURIComponent(term)); if (r.ok) return (await r.json()).items || []; } catch {} }
+    return list.filter((x) => x.name.includes(term) || x.code.toUpperCase().startsWith(term.toUpperCase())).slice(0, 15);
+  };
+  let tmr = null;
+  q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const r = await find(q.value); hits.innerHTML = r.map((x) => `<a class="tag" href="#/chart/${encodeURIComponent(x.code)}">${esc(x.name)} <span class="mute">${esc(x.code)}</span></a>`).join(''); }, 250); });
+  document.getElementById('ta-search').addEventListener('submit', async (e) => {
+    e.preventDefault(); const term = q.value.trim(); if (!term) return;
+    const r = await find(term);
+    const pick = r.find((x) => x.name === term || x.code.toUpperCase() === term.toUpperCase()) || r[0] || (IS_LOCAL ? { code: term.toUpperCase() } : null);
+    if (pick) location.hash = '#/chart/' + encodeURIComponent(pick.code); else hits.innerHTML = '<span class="mute">저장된 종목에 없어요.</span>';
+  });
+  if (!code) return;
+  const box = document.getElementById('ta-box');
+  const data = await chartData(code);
+  if (!data) { box.innerHTML = `<div class="banner">${esc(code)}의 시세 자료가 없어요. ${IS_LOCAL ? '종목 코드나 티커를 확인해 주세요.' : '휴대폰 사이트는 PC가 저장한 종목만 분석할 수 있어요.'}</div>`; return; }
+  const last = data.bars.at(-1);
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:4px 2px 10px">
+      <div><h2 style="font-size:24px;margin:0">${esc(data.name)} <span class="mute" style="font-size:14px;font-weight:400">${esc(data.code)}</span></h2></div>
+      <div style="display:flex;gap:10px;align-items:baseline"><span class="num" style="font-size:24px;font-weight:600">${data.currency === 'KRW' ? won(last[4]) : '$' + (+last[4]).toFixed(2)}</span>${/^\d{6}$/.test(data.code) ? `<a href="#/stock/${encodeURIComponent(data.code)}" style="font-size:14px">종목 상세 →</a>` : ''}</div></div>
+    <div id="ta-mount"></div>`;
+  if (!window.TA) { box.insertAdjacentHTML('beforeend', '<div class="banner err">차트 프로그램(ta.js)을 불러오지 못했어요. 새로고침해 보세요.</div>'); return; }
+  TA.mount(document.getElementById('ta-mount'), data);
+}
+
 function route() {
   if (!DATA) return;
   const hsh = location.hash || '#/';
@@ -1056,7 +1131,10 @@ function route() {
   document.getElementById('nav-sig').className = hsh === '#/signals' ? 'on' : '';
   document.getElementById('nav-notes').className = hsh.startsWith('#/note') ? 'on' : '';
   document.getElementById('nav-sectors').className = hsh.startsWith('#/sector') ? 'on' : '';
+  document.getElementById('nav-chart').className = hsh.startsWith('#/chart') ? 'on' : '';
   if (hsh.startsWith('#/stock/')) viewStock(decodeURIComponent(hsh.slice(8)));
+  else if (hsh === '#/chart') viewChart(null);
+  else if (hsh.startsWith('#/chart/')) viewChart(decodeURIComponent(hsh.slice(8)));
   else if (hsh === '#/sectors') viewSectors();
   else if (hsh.startsWith('#/sector/')) { const [sid, , d] = hsh.slice(9).split('/'); viewNote(decodeURIComponent(sid), 'sector', d || null); }
   else if (hsh === '#/notes') viewNotes();
@@ -1082,5 +1160,6 @@ fetch('data/summary.json?t=' + Date.now())
   .catch((e) => { $app.innerHTML = `<div class="banner err">data/summary.json 을 불러오지 못했어요 (${esc(e.message)}). GitHub Actions가 한 번 실행됐는지 확인해 주세요.</div>`; });
 window.addEventListener('hashchange', route);
 </script>
+<script src="ta.js"></script>
 </body>
 </html>

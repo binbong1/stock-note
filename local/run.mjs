@@ -290,6 +290,50 @@ function startBot() {
   });
 }
 
+
+// ---------------------------------------------------------------- 차트 분석: 아무 종목 시세 (이 PC 사이트에서만)
+const BAR_CACHE = new Map(); // code → {at, data}
+let UNIVERSE = { at: 0, list: [] };
+const UA_H = { 'User-Agent': 'Mozilla/5.0' };
+async function universe() {
+  if (Date.now() - UNIVERSE.at < 12 * 3600000 && UNIVERSE.list.length) return UNIVERSE.list;
+  const list = [];
+  for (const mk of ['KOSPI', 'KOSDAQ']) {
+    for (let page = 1; page <= 30; page++) {
+      const j = await fetch(`https://m.stock.naver.com/api/stocks/marketValue/${mk}?page=${page}&pageSize=100`, { headers: UA_H }).then((r) => r.json()).catch(() => null);
+      const st = j?.stocks || [];
+      for (const x of st) if (x.stockEndType === 'stock' || x.stockEndType === 'etf') list.push({ code: x.itemCode, name: x.stockName, market: mk === 'KOSPI' ? '코스피' : '코스닥' });
+      if (st.length < 100) break;
+    }
+  }
+  if (list.length) UNIVERSE = { at: Date.now(), list };
+  return UNIVERSE.list;
+}
+async function barsFor(code) {
+  const hit = BAR_CACHE.get(code);
+  if (hit && Date.now() - hit.at < 10 * 60000) return hit.data;
+  let data;
+  if (/^\d{6}$/.test(code)) {
+    const end = new Date(Date.now() + 9 * 3600000), start = new Date(end.getTime() - 760 * 86400000);
+    const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+    const t = await fetch(`https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=${ymd(start)}&endTime=${ymd(end)}&timeframe=day`, { headers: UA_H }).then((r) => r.text());
+    const rows = JSON.parse(t.trim().replace(/'/g, '"').replace(/,\s*\]/g, ']')).slice(1).filter((r) => r && r[4] != null);
+    const bars = rows.map((r) => [`${String(r[0]).slice(0, 4)}-${String(r[0]).slice(4, 6)}-${String(r[0]).slice(6, 8)}`, +r[1], +r[2], +r[3], +r[4], +r[5]]);
+    const name = (await universe().catch(() => [])).find((x) => x.code === code)?.name
+      || (await fetch(`https://m.stock.naver.com/api/stock/${code}/basic`, { headers: UA_H }).then((r) => r.json()).catch(() => null))?.stockName || code;
+    data = { code, name, currency: 'KRW', bars };
+  } else {
+    const j = (await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}?range=2y&interval=1d`, { headers: UA_H }).then((r) => r.json())).chart?.result?.[0];
+    if (!j) throw new Error('종목을 찾지 못했어요');
+    const q = j.indicators?.quote?.[0] || {};
+    const bars = (j.timestamp || []).map((t, i) => [new Date((t + 9 * 3600) * 1000).toISOString().slice(0, 10), q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i], q.volume?.[i]]).filter((b) => b[4] != null);
+    data = { code: code.toUpperCase(), name: j.meta?.longName || j.meta?.shortName || code.toUpperCase(), currency: j.meta?.currency || 'USD', bars };
+  }
+  if (!data.bars.length) throw new Error('시세가 없어요');
+  BAR_CACHE.set(code, { at: Date.now(), data });
+  return data;
+}
+
 // ---------------------------------------------------------------- 내 PC에서 사이트 열기
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 const BLOCK = /^\/(local|pc-sync|\.git|\.github|scripts)(\/|$)/i;
@@ -301,6 +345,17 @@ function startServer(port) {
       if (p === '/__status') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ now: stamp(), busy, queue, bot: !!bot, last: STATE.last || {} }, null, 2));
+      }
+      if (p === '/__bars' || p === '/__search') {
+        const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+        try {
+          if (p === '/__bars') return send(200, await barsFor(String(url.searchParams.get('code') || '').trim().toUpperCase()));
+          const q = String(url.searchParams.get('q') || '').trim();
+          const list = await universe();
+          const hits = list.filter((x) => x.name.includes(q) || x.code.startsWith(q)).sort((a, b) => (a.name === q ? -1 : b.name === q ? 1 : a.name.length - b.name.length)).slice(0, 15);
+          if (/^[A-Za-z.\-]{1,8}$/.test(q)) hits.push({ code: q.toUpperCase(), name: q.toUpperCase() + ' (미국)', market: '미국' });
+          return send(200, { items: hits });
+        } catch (e) { return send(500, { error: e.message }); }
       }
       if (p === '/__log') {
         // 오늘 기록 마지막 150줄 (토큰·키는 기록에 남기지 않음)

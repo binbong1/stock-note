@@ -42,7 +42,10 @@
   섹터 페이지 "한눈에 보기" 맨 위에 날짜별 버튼이 생기고, 주소는 `#/sector/{id}/update/{YYYY-MM-DD}`. 텔레그램에는 핵심 요약 + `https://binbong1.github.io/stock-note/#/sector/{id}` 링크.
 
 ## 구성
-- `index.html` — 사이트 전체 (대시보드, 자산 추이, 실현손익, 매매 신호, 종목 상세)
+- `index.html` — 사이트 전체 (대시보드, 자산 추이, 실현손익, 매매 신호, 종목 상세, 차트 분석)
+- `ta.js` — 기술적 분석 차트 (자동 채널·추세선·저항대·이평선·RSI 다이버전스·일목 구름·매물대·주봉/월봉·한 줄 요약). 주소 `#/chart/{코드}`.
+  이 PC 사이트(localhost:8080)는 `/__bars?code=`·`/__search?q=` 로 아무 종목이나, GitHub Pages 는 `data/stocks/{코드}.json`(2년 일봉, `data/stocks/index.json` 목록)만.
+  "OO 차트 분석해줘" 요청엔 핵심 요약과 `https://binbong1.github.io/stock-note/#/chart/{코드}` 링크(저장 안 된 종목은 PC 주소 `http://localhost:8080/#/chart/{코드}`)로 답해요.
 - `scripts/collect.mjs` 잔고·시세 수집 / `scan.mjs` 추세추종 스캔 / `news.mjs` 공시·리포트 / `credit.mjs` 신용잔고 / `surge.mjs` 급등주
 - `pc-sync/bot.mjs` 텔레그램 주식봇(명령형), `pc-sync/ai.mjs` 주식봇 자연어 처리
 - `local/run.mjs` 윈도우 PC 상시 실행기 (시간표, localhost:8080, 5분마다 GitHub 반영)

@@ -66,7 +66,7 @@ async function stockDetail(code, bars) {
   const sum = annual?.corporationSummary || quarter?.corporationSummary || {};
   return {
     code, name: integ?.stockName, updatedAt: new Date().toISOString(),
-    bars: bars.slice(-250).map((b) => [b.date, b.open, b.high, b.low, b.close, b.volume]),
+    bars: bars.slice(-500).map((b) => [b.date, b.open, b.high, b.low, b.close, b.volume]), // 2년 (기술적 분석 차트: 200일선·주봉용)
     info, infoDesc, annual: financeTable(annual), quarter: financeTable(quarter),
     summary: [sum.comment1, sum.comment2, sum.comment3].filter(Boolean),
     deals: (integ?.dealTrendInfos || []).slice(0, 10).map((d) => ({ date: d.bizdate, foreign: N(d.foreignerPureBuyQuant), organ: N(d.organPureBuyQuant), individual: N(d.individualPureBuyQuant), close: N(d.closePrice), foreignRatio: d.foreignerHoldRatio })),
@@ -253,15 +253,36 @@ async function daily() {
     } catch {}
     await fs.mkdir(path.join(ROOT, 'data', 'stocks'), { recursive: true });
     let n = 0;
-    for (const [code, bars0] of want) {
+    const saved = [];
+    for (const [code] of want) {
       try {
-        const bars = bars0 || await dailyBars(code);
-        await fs.writeFile(path.join(ROOT, 'data', 'stocks', `${code}.json`), JSON.stringify(await stockDetail(code, bars)));
+        const bars = await dailyBars(code, 760); // 약 2년
+        const d = await stockDetail(code, bars);
+        await fs.writeFile(path.join(ROOT, 'data', 'stocks', `${code}.json`), JSON.stringify(d));
+        saved.push({ code, name: d.name || code, market: 'KR' });
         n++;
       } catch (e) { log(`상세 자료 실패 ${code}: ${e.message}`); }
       await sleep(150);
     }
-    log(`종목 상세 자료 ${n}개 저장`);
+    // 해외 보유 종목: 차트 분석용 일봉만 (Yahoo)
+    try {
+      const summary = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'summary.json'), 'utf8'));
+      for (const st of (summary.stocks || []).filter((x) => x.currency === 'USD')) {
+        try {
+          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(st.code)}?range=2y&interval=1d`, { headers: UA });
+          const j = (await r.json()).chart?.result?.[0];
+          const q = j?.indicators?.quote?.[0] || {};
+          const bars = (j?.timestamp || []).map((t, i) => [new Date((t + 9 * 3600) * 1000).toISOString().slice(0, 10), q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i], q.volume?.[i]]).filter((b) => b[4] != null);
+          if (bars.length > 50) {
+            await fs.writeFile(path.join(ROOT, 'data', 'stocks', `${st.code}.json`), JSON.stringify({ code: st.code, name: st.name, currency: 'USD', updatedAt: new Date().toISOString(), bars }));
+            saved.push({ code: st.code, name: st.name, market: 'US' });
+          }
+        } catch (e) { log(`해외 일봉 실패 ${st.code}: ${e.message}`); }
+        await sleep(200);
+      }
+    } catch {}
+    await fs.writeFile(path.join(ROOT, 'data', 'stocks', 'index.json'), JSON.stringify({ updatedAt: new Date().toISOString(), items: saved }));
+    log(`종목 상세 자료 ${n}개 저장 (해외 포함 ${saved.length}개)`);
   }
   log(`완료: 3 Stage 돌파 ${breakouts.length} · 2 Stage 관찰 ${stage2.length} · 1 Stage ${stage1.length}`);
 
