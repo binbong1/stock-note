@@ -314,7 +314,7 @@ async function barsFor(code) {
   if (hit && Date.now() - hit.at < 10 * 60000) return hit.data;
   let data;
   if (/^\d{6}$/.test(code)) {
-    const end = new Date(Date.now() + 9 * 3600000), start = new Date(end.getTime() - 760 * 86400000);
+    const end = new Date(Date.now() + 9 * 3600000), start = new Date(end.getTime() - 1830 * 86400000);
     const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
     const t = await fetch(`https://api.finance.naver.com/siseJson.naver?symbol=${code}&requestType=1&startTime=${ymd(start)}&endTime=${ymd(end)}&timeframe=day`, { headers: UA_H }).then((r) => r.text());
     const rows = JSON.parse(t.trim().replace(/'/g, '"').replace(/,\s*\]/g, ']')).slice(1).filter((r) => r && r[4] != null);
@@ -323,7 +323,7 @@ async function barsFor(code) {
       || (await fetch(`https://m.stock.naver.com/api/stock/${code}/basic`, { headers: UA_H }).then((r) => r.json()).catch(() => null))?.stockName || code;
     data = { code, name, currency: 'KRW', bars };
   } else {
-    const j = (await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}?range=2y&interval=1d`, { headers: UA_H }).then((r) => r.json())).chart?.result?.[0];
+    const j = (await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}?range=5y&interval=1d`, { headers: UA_H }).then((r) => r.json())).chart?.result?.[0];
     if (!j) throw new Error('종목을 찾지 못했어요');
     const q = j.indicators?.quote?.[0] || {};
     const bars = (j.timestamp || []).map((t, i) => [new Date((t + 9 * 3600) * 1000).toISOString().slice(0, 10), q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i], q.volume?.[i]]).filter((b) => b[4] != null);

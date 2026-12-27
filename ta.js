@@ -149,10 +149,14 @@
   }
 
   // 한 화면에 필요한 계산 묶음
-  const RANGE_BARS = { D: { '3M': 63, '6M': 126, '1Y': 250, '2Y': 500 }, W: { '6M': 26, '1Y': 52, '2Y': 104, 'ALL': 9999 }, M: { '1Y': 12, '2Y': 24, 'ALL': 9999 } };
+  const RANGE_BARS = { D: { '3M': 63, '6M': 126, '1Y': 250, '2Y': 500, '5Y': 1250 }, W: { '6M': 26, '1Y': 52, '2Y': 104, '5Y': 260 }, M: { '2Y': 24, '5Y': 60 } };
+  // st.view: 화면에 보이는 봉 개수, st.offset: 오른쪽(최근)에서 숨긴 봉 개수 → 끌어서 과거로 이동
+  // 선·구간은 '화면 오른쪽 끝 날짜까지의 자료'로 다시 계산해서, 과거로 가면 그때 기준의 채널·추세선이 보여요
   function analyze(daily, st) {
-    const b = aggregate(daily, st.tf), n = b.length;
-    const view = Math.min(n, RANGE_BARS[st.tf][st.range] || n), from = n - view;
+    const full = aggregate(daily, st.tf);
+    st.offset = Math.max(0, Math.min(st.offset || 0, full.length - 30));
+    const b = full.slice(0, full.length - st.offset), n = b.length;
+    const view = Math.max(20, Math.min(n, st.view || RANGE_BARS[st.tf][st.range] || n)), from = n - view;
     const k = st.tf === 'D' ? 5 : st.tf === 'W' ? 3 : 2;
     const closes = b.map((x) => x.c), sw = swings(b, k);
     const ma = {}; for (const p of [5, 10, 20, 50, 100, 150, 200]) ma[p] = sma(closes, p);
@@ -165,7 +169,7 @@
     const tl = trendLines(b, sw, Math.max(0, n - Math.min(view, st.tf === 'D' ? 160 : 60)));
     const zs = zones(b, sw, from);
     const ich = ichimoku(b), vp = volumeProfile(b, from), dv = divergences(b, R, sw, from);
-    return { b, n, from, sw, ma, R, ch, tl, zs, ich, vp, dv };
+    return { b, n, from, sw, ma, R, ch, tl, zs, ich, vp, dv, total: full.length };
   }
 
   // 한 줄 요약 (일봉 기준 + 주봉 추세선)
@@ -328,24 +332,27 @@
     const daily = toBars(data.bars || []);
     if (daily.length < 30) { el.innerHTML = '<p class="mute">차트를 그리기에 시세 자료가 부족해요.</p>'; return; }
     let saved = {}; try { saved = JSON.parse(localStorage.getItem('stocknote.ta') || '{}'); } catch {}
-    const st = Object.assign({ tf: 'D', range: '1Y', lines: 'auto', chLen: '6개월', trendUp: true, trendDown: true, zones: true, rsi: true, cloud: false, vp: false, ma: { 5: false, 10: false, 20: false, 50: true, 100: false, 150: true, 200: true } }, saved);
-    const save = () => { try { localStorage.setItem('stocknote.ta', JSON.stringify(st)); } catch {} };
+    const st = Object.assign({ tf: 'D', range: '1Y', view: 250, offset: 0, lines: 'auto', chLen: '6개월', trendUp: true, trendDown: true, zones: true, rsi: true, cloud: false, vp: false, ma: { 5: false, 10: false, 20: false, 50: true, 100: false, 150: true, 200: true } }, saved);
+    st.offset = 0; st.view = RANGE_BARS[st.tf]?.[st.range] || 250;
+    const save = () => { try { const { offset, view, ...keep } = st; localStorage.setItem('stocknote.ta', JSON.stringify(keep)); } catch {} };
     const sum = summarize(daily);
     el.innerHTML = `
       <div class="ta-wrap">
         <div class="ta-head"><div><div class="ta-sum">${esc(sum)}</div><div class="ta-tabs" data-g="tf"></div></div><div class="ta-tabs" data-g="range"></div></div>
         <div class="ta-info"></div><div class="ta-ohlc"></div>
         <div class="ta-body"><div class="ta-side"></div><canvas class="ta-cv" aria-label="기술적 분석 차트"></canvas></div>
-        <p class="ta-note">자동으로 그린 선·구간은 과거 가격으로 계산한 참고용이에요. 매수·매도 판단은 직접 확인하세요.</p>
+        <p class="ta-note">차트를 좌우로 끌면 과거로 이동, 마우스 휠(휴대폰은 두 손가락)로 확대·축소해요. 자동으로 그린 선·구간은 과거 가격으로 계산한 참고용이에요.</p>
       </div>`;
     const $ = (s) => el.querySelector(s), cv = $('.ta-cv');
     let A = null, geo = null, hover = null;
     const btn = (label, on, attrs) => `<button type="button" class="ta-b${on ? ' on' : ''}" ${attrs}>${label}</button>`;
     function renderUI() {
-      const ranges = Object.keys(RANGE_BARS[st.tf]); if (!ranges.includes(st.range)) st.range = ranges.includes('1Y') ? '1Y' : ranges[0];
-      const RL = { '3M': '3개월', '6M': '6개월', '1Y': '1년', '2Y': '2년', ALL: '전체' };
+      const ranges = Object.keys(RANGE_BARS[st.tf]); if (!ranges.includes(st.range)) { st.range = ranges.includes('1Y') ? '1Y' : ranges[0]; st.view = RANGE_BARS[st.tf][st.range]; }
+      const RL = { '3M': '3개월', '6M': '6개월', '1Y': '1년', '2Y': '2년', '5Y': '5년' };
       $('[data-g=tf]').innerHTML = [['D', '일봉'], ['W', '주봉'], ['M', '월봉']].map(([k, l]) => btn(l, st.tf === k, `data-k="tf" data-v="${k}"`)).join('');
-      $('[data-g=range]').innerHTML = ranges.map((k) => btn(RL[k], st.range === k, `data-k="range" data-v="${k}"`)).join('');
+      const preset = st.offset === 0 && RANGE_BARS[st.tf][st.range] === st.view;
+      $('[data-g=range]').innerHTML = ranges.map((k) => btn(RL[k], preset && st.range === k, `data-k="range" data-v="${k}"`)).join('')
+        + `<span class="ta-gap"></span>${btn('◀', false, 'data-pan="-1" title="과거로"')}${btn('▶', false, 'data-pan="1" title="최근 쪽으로"')}${btn('－', false, 'data-zoom="1.4" title="축소(더 길게)"')}${btn('＋', false, 'data-zoom="0.7" title="확대(더 짧게)"')}${st.offset > 0 ? btn('최근으로', true, 'data-recent="1"') : ''}`;
       const chs = st.tf === 'M' ? ['6개월', '1년', '2년'] : ['3개월', '6개월', '1년'];
       if (!chs.includes(st.chLen)) st.chLen = chs[1];
       $('.ta-side').innerHTML = `
@@ -375,7 +382,8 @@
       if (st.trendDown && d) parts.push(d.cross != null ? `<b>${tfn} 하락 추세선 돌파</b> ${fmt(A.tl.at(d, d.cross))} ${md(b[d.cross].t)}` : `${tfn} 하락 추세선 ${fmt(d.now)} (위 ${d.dist.toFixed(1)}%)`);
       if (st.trendUp && u) parts.push(u.cross != null ? `<b>${tfn} 상승 추세선 이탈</b> ${md(b[u.cross].t)}` : `<b>${tfn} 상승 추세선</b> ${fmt(u.now)} · 이탈까지 ${u.dist.toFixed(1)}%`);
       if (st.vp) parts.push(`매물대 최다 ${fmt(A.vp.pocPrice)}`);
-      $('.ta-info').innerHTML = parts.join(' &nbsp;·&nbsp; ') || '<span class="ta-dim">선 없음</span>';
+      const span = `<span class="ta-dim">${esc(b[A.from].t)} ~ ${esc(b.at(-1).t)}${st.offset > 0 ? ' (과거 보는 중 · 선은 이 날짜 기준)' : ''}</span>`;
+      $('.ta-info').innerHTML = (parts.join(' &nbsp;·&nbsp; ') || '<span class="ta-dim">선 없음</span>') + ' &nbsp;·&nbsp; ' + span;
     }
     function ohlc(i) {
       const b = A.b, k = b[i ?? A.n - 1]; if (!k) return; const ii = i ?? A.n - 1;
@@ -386,18 +394,50 @@
     function redraw() { A = analyze(daily, st); renderUI(); infoLine(); geo = draw(cv, A, st, hover); ohlc(hover); }
     el.addEventListener('click', (e) => {
       const t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.k) { st[t.dataset.k] = t.dataset.v; if (t.dataset.k === 'lines' && t.dataset.v === 'none') { st.trendUp = false; st.trendDown = false; } }
+      if (t.dataset.pan) { st.offset = Math.max(0, (st.offset || 0) - Math.round(+t.dataset.pan * st.view * 0.25)); }
+      else if (t.dataset.zoom) { st.view = Math.round(Math.max(20, Math.min(A.total, st.view * +t.dataset.zoom))); }
+      else if (t.dataset.recent) { st.offset = 0; }
+      else if (t.dataset.k) {
+        st[t.dataset.k] = t.dataset.v;
+        if (t.dataset.k === 'lines' && t.dataset.v === 'none') { st.trendUp = false; st.trendDown = false; }
+        if (t.dataset.k === 'range') { st.view = RANGE_BARS[st.tf][st.range]; st.offset = 0; }
+        if (t.dataset.k === 'tf') { const r = Object.keys(RANGE_BARS[st.tf]); if (!r.includes(st.range)) st.range = r.includes('1Y') ? '1Y' : r[0]; st.view = RANGE_BARS[st.tf][st.range]; st.offset = 0; }
+      }
       else if (t.dataset.t) st[t.dataset.t] = !st[t.dataset.t];
       else if (t.dataset.ma) st.ma[t.dataset.ma] = !st.ma[t.dataset.ma];
       else if (t.dataset.reset) st.ma = { 5: false, 10: false, 20: false, 50: true, 100: false, 150: true, 200: true };
       hover = null; save(); redraw();
     });
-    cv.addEventListener('mousemove', (e) => {
-      if (!geo) return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+    // 끌어서 좌우 이동(마우스·손가락), 휠·핀치로 확대/축소
+    let raf = 0; const later = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; redraw(); }); };
+    const ptrs = new Map(); let drag = null, pinch = null;
+    cv.addEventListener('pointerdown', (e) => {
+      ptrs.set(e.pointerId, e.clientX); cv.setPointerCapture(e.pointerId);
+      if (ptrs.size === 1) drag = { x: e.clientX, off: st.offset, moved: false };
+      if (ptrs.size === 2) { const xs = [...ptrs.values()]; pinch = { d: Math.abs(xs[0] - xs[1]) || 1, view: st.view }; drag = null; }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e.clientX);
+      if (pinch && ptrs.size === 2) { const xs = [...ptrs.values()], d = Math.abs(xs[0] - xs[1]) || 1; st.view = Math.round(Math.max(20, Math.min(A.total, pinch.view * pinch.d / d))); hover = null; later(); return; }
+      if (drag && geo) {
+        const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true;
+        if (drag.moved) { const off = Math.max(0, drag.off + Math.round(dx / geo.bw)); if (off !== st.offset) { st.offset = off; hover = null; later(); } cv.style.cursor = 'grabbing'; return; }
+      }
+      if (!geo || e.pointerType === 'touch') return;
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left;
       const i = Math.round(geo.from + (x - 8) / geo.bw - 0.5); const h = i >= geo.from && i < geo.n ? i : null;
       if (h !== hover) { hover = h; geo = draw(cv, A, st, hover); ohlc(hover); }
     });
-    cv.addEventListener('mouseleave', () => { hover = null; geo = draw(cv, A, st, null); ohlc(null); });
+    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; cv.style.cursor = 'grab'; renderUI(); } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerleave', () => { if (!drag) { hover = null; geo = draw(cv, A, st, null); ohlc(null); } });
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.offset = Math.max(0, st.offset + Math.round(-e.deltaX / (geo?.bw || 4))); }
+      else st.view = Math.round(Math.max(20, Math.min(A.total, st.view * (e.deltaY > 0 ? 1.12 : 0.89))));
+      hover = null; later();
+    }, { passive: false });
+    cv.style.cursor = 'grab';
     const ro = new ResizeObserver(() => { if (A) geo = draw(cv, A, st, hover); }); ro.observe(cv);
     redraw();
   }

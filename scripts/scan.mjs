@@ -66,7 +66,7 @@ async function stockDetail(code, bars) {
   const sum = annual?.corporationSummary || quarter?.corporationSummary || {};
   return {
     code, name: integ?.stockName, updatedAt: new Date().toISOString(),
-    bars: bars.slice(-500).map((b) => [b.date, b.open, b.high, b.low, b.close, b.volume]), // 2년 (기술적 분석 차트: 200일선·주봉용)
+    bars: bars.slice(-1250).map((b) => [b.date, b.open, b.high, b.low, b.close, b.volume]), // 5년 (기술적 분석 차트)
     info, infoDesc, annual: financeTable(annual), quarter: financeTable(quarter),
     summary: [sum.comment1, sum.comment2, sum.comment3].filter(Boolean),
     deals: (integ?.dealTrendInfos || []).slice(0, 10).map((d) => ({ date: d.bizdate, foreign: N(d.foreignerPureBuyQuant), organ: N(d.organPureBuyQuant), individual: N(d.individualPureBuyQuant), close: N(d.closePrice), foreignRatio: d.foreignerHoldRatio })),
@@ -256,7 +256,7 @@ async function daily() {
     const saved = [];
     for (const [code] of want) {
       try {
-        const bars = await dailyBars(code, 760); // 약 2년
+        const bars = await dailyBars(code, 1830); // 약 5년
         const d = await stockDetail(code, bars);
         await fs.writeFile(path.join(ROOT, 'data', 'stocks', `${code}.json`), JSON.stringify(d));
         saved.push({ code, name: d.name || code, market: 'KR' });
@@ -269,7 +269,7 @@ async function daily() {
       const summary = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'summary.json'), 'utf8'));
       for (const st of (summary.stocks || []).filter((x) => x.currency === 'USD')) {
         try {
-          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(st.code)}?range=2y&interval=1d`, { headers: UA });
+          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(st.code)}?range=5y&interval=1d`, { headers: UA });
           const j = (await r.json()).chart?.result?.[0];
           const q = j?.indicators?.quote?.[0] || {};
           const bars = (j?.timestamp || []).map((t, i) => [new Date((t + 9 * 3600) * 1000).toISOString().slice(0, 10), q.open?.[i], q.high?.[i], q.low?.[i], q.close?.[i], q.volume?.[i]]).filter((b) => b[4] != null);
